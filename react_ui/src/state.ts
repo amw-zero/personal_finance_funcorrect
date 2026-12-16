@@ -103,7 +103,7 @@ type RecurringTransactionsResponse = RecurringTransactions | AppError
 type ScheduledTransactionsResponse = ScheduledTransactions | AppError
 type DeleteRecurringTransactionResponse = DeleteRecurringTransactionJson | AppError
 
-const API_HOST = "http://localhost:3000";
+const API_HOST = process.env.REACT_APP_API_HOST ?? (process.env.NODE_ENV === "production" ? "" : "http://localhost:3000");
 
 function normalizeRecurrenceRuleJson(json: RecurrenceRuleJson): RecurrenceRule {
   switch (json.recurrence_type) {

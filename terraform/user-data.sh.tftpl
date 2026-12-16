@@ -1,0 +1,68 @@
+#!/bin/bash
+set -euxo pipefail
+
+dnf install -y docker git openssl
+systemctl enable --now docker
+install -d -m 700 /opt/personal-finance
+
+cat > /usr/local/bin/personal-finance-deploy <<'SCRIPT'
+#!/bin/bash
+set -euo pipefail
+
+repo_url=$(printf '%s' '${repository_url}' | base64 -d)
+repo_ref=$(printf '%s' '${repository_ref}' | base64 -d)
+app_dir=/opt/personal-finance
+
+if [ ! -f "$app_dir/secrets" ]; then
+  umask 077
+  printf 'DB_PASSWORD=%s\nSECRET_KEY_BASE=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 64)" > "$app_dir/secrets"
+fi
+# The file contains only randomly generated hexadecimal values.
+source "$app_dir/secrets"
+printf 'POSTGRES_DB=personal_finance\nPOSTGRES_USER=personal_finance\nPOSTGRES_PASSWORD=%s\n' "$DB_PASSWORD" > "$app_dir/postgres.env"
+printf 'DB_HOST=postgres\nDB_NAME=personal_finance\nDB_USER=personal_finance\nDB_PASSWORD=%s\nSECRET_KEY_BASE=%s\n' "$DB_PASSWORD" "$SECRET_KEY_BASE" > "$app_dir/app.env"
+chmod 600 "$app_dir/postgres.env" "$app_dir/app.env"
+
+if [ ! -d "$app_dir/source/.git" ]; then
+  git clone -- "$repo_url" "$app_dir/source"
+fi
+git -C "$app_dir/source" fetch origin "$repo_ref"
+git -C "$app_dir/source" checkout --detach FETCH_HEAD
+docker build -t personal-finance:local "$app_dir/source"
+
+docker network inspect personal-finance >/dev/null 2>&1 || docker network create personal-finance
+docker volume inspect personal-finance-postgres >/dev/null 2>&1 || docker volume create personal-finance-postgres
+if ! docker inspect postgres >/dev/null 2>&1; then
+  docker run -d --name postgres --restart unless-stopped --network personal-finance \
+    --env-file "$app_dir/postgres.env" -v personal-finance-postgres:/var/lib/postgresql/data postgres:16
+else
+  docker start postgres >/dev/null
+fi
+
+docker rm -f personal-finance >/dev/null 2>&1 || true
+docker run -d --name personal-finance --restart unless-stopped --network personal-finance \
+  --env-file "$app_dir/app.env" -p 80:3000 personal-finance:local
+SCRIPT
+chmod 700 /usr/local/bin/personal-finance-deploy
+
+cat > /etc/systemd/system/personal-finance.service <<'UNIT'
+[Unit]
+Description=Build and start personal finance application
+StartLimitIntervalSec=0
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/personal-finance-deploy
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=30
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now personal-finance.service

@@ -32,7 +32,12 @@ test:
 production:
   <<: *default
   adapter: postgresql
-  database: db/production
+  encoding: unicode
+  host: <%= ENV.fetch("DB_HOST", "localhost") %>
+  port: <%= ENV.fetch("DB_PORT", 5432) %>
+  database: <%= ENV.fetch("DB_NAME", "personal_finance") %>
+  username: <%= ENV.fetch("DB_USER", "personal_finance") %>
+  password: <%= ENV.fetch("DB_PASSWORD", "") %>
 
 pg: &default
   adapter: postgresql

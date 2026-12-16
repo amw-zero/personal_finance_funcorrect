@@ -1,0 +1,11 @@
+.git
+.terraform
+**/.terraform
+**/node_modules
+**/build
+rails_api/.bundle
+rails_api/log/*
+rails_api/tmp/*
+rails_api/config/master.key
+terraform/*.tfstate*
+terraform/*.tfvars

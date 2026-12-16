@@ -86,3 +86,7 @@ There are also some specific test cases that can be run with:
 ```
 ./testexamples
 ```
+
+# AWS deployment
+
+See [terraform/README.md](terraform/README.md) for the single-instance EC2 deployment.
