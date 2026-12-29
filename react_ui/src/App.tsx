@@ -377,23 +377,34 @@ interface NavbarProps {
 }
 
 function Navbar({ onShowRecurringTransactionForm }: NavbarProps) {
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const activeClass = isMenuOpen ? " is-active" : "";
+  const closeMenu = () => setIsMenuOpen(false);
+
   return (
     <>
       <nav className="navbar" role="navigation" aria-label="main navigation">
         <div className="navbar-brand">
-          <button className="navbar-burger" aria-label="menu" aria-expanded="false" data-target="navbarBasicExample">
+          <button
+            type="button"
+            className={`navbar-burger${activeClass}`}
+            aria-label="menu"
+            aria-expanded={isMenuOpen}
+            aria-controls="main-navigation-menu"
+            onClick={() => setIsMenuOpen(open => !open)}
+          >
             <span aria-hidden="true"></span>
             <span aria-hidden="true"></span>
             <span aria-hidden="true"></span>
           </button>
         </div>
 
-        <div id="navbarBasicExample" className="navbar-menu">
+        <div id="main-navigation-menu" className={`navbar-menu${activeClass}`}>
           <div className="navbar-start">
-            <Link to="/" className="navbar-item">
+            <Link to="/" className="navbar-item" onClick={closeMenu}>
               Recurring Transactions
             </Link>
-            <Link to="/scheduled-transactions" className="navbar-item">
+            <Link to="/scheduled-transactions" className="navbar-item" onClick={closeMenu}>
               Scheduled Transactions
             </Link>
           </div>
@@ -401,7 +412,10 @@ function Navbar({ onShowRecurringTransactionForm }: NavbarProps) {
           <div className="navbar-end">
             <div className="navbar-item">
               <div className="buttons">
-                <button className="button is-primary" onClick={() => onShowRecurringTransactionForm()}>
+                <button type="button" className="button is-primary" onClick={() => {
+                  closeMenu();
+                  onShowRecurringTransactionForm();
+                }}>
                   <strong>Create Recurring Transaction</strong>
                 </button>
               </div>
