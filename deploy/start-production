@@ -1,0 +1,58 @@
+#!/bin/bash
+set -euo pipefail
+
+: "${APP_ORIGIN:?Set the public HTTPS origin}"
+: "${SECRET_KEY_BASE:?Set the persistent Rails secret key}"
+mountpoint -q /data || { echo "Persistent /data mount required" >&2; exit 1; }
+
+pg_bin="/usr/lib/postgresql/$PG_MAJOR/bin"
+pgdata=/data/postgres
+install -d -m 0775 -o postgres -g postgres /run/postgresql
+
+# Finish initdb on the mounted volume before making the new cluster visible.
+if [[ ! -e "$pgdata" ]]; then
+    initial=$(mktemp -d /data/postgres-init.XXXXXXXX)
+    chown postgres:postgres "$initial"
+    gosu postgres "$pg_bin/initdb" --auth-local=peer --auth-host=scram-sha-256 -D "$initial"
+    mv -T "$initial" "$pgdata"
+fi
+[[ "$(cat "$pgdata/PG_VERSION")" == "$PG_MAJOR" ]] || {
+    echo "PostgreSQL major version differs from the data volume" >&2
+    exit 1
+}
+
+unset PGHOST PGPORT PGUSER
+export PGHOST=/run/postgresql
+gosu postgres "$pg_bin/postgres" -D "$pgdata" -k "$PGHOST" -c listen_addresses='' &
+postgres_pid=$!
+web_pid=
+shutdown() {
+    if [[ -n "$web_pid" ]]; then
+        kill -TERM "$web_pid" 2>/dev/null || true
+        wait "$web_pid" || true
+    fi
+    kill -INT "$postgres_pid" 2>/dev/null || true
+    wait "$postgres_pid" || true
+}
+trap shutdown EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+for ((attempt=0; attempt<30; attempt++)); do
+    kill -0 "$postgres_pid" || exit 1
+    if gosu postgres "$pg_bin/pg_isready" -q; then
+        break
+    fi
+    sleep 1
+done
+gosu postgres "$pg_bin/pg_isready" -q
+[[ "$(gosu postgres psql -XAt -v ON_ERROR_STOP=1 -d postgres -c "SELECT 1 FROM pg_roles WHERE rolname = 'finance'")" == 1 ]] ||
+    gosu postgres createuser finance
+[[ "$(gosu postgres psql -XAt -v ON_ERROR_STOP=1 -d postgres -c "SELECT 1 FROM pg_database WHERE datname = 'personal_finance'")" == 1 ]] ||
+    gosu postgres createdb --owner=finance personal_finance
+
+gosu finance bundle exec rails db:migrate
+gosu finance bundle exec puma -C config/puma.rb &
+web_pid=$!
+wait -n "$web_pid" "$postgres_pid"
+# A clean but unexpected service exit should still restart the container.
+exit 1

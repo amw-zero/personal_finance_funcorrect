@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/build
+rails_api/.bundle
+rails_api/log/*
+rails_api/tmp/*
+rails_api/storage/*
+**/.env*
+**/master.key
+**/*.pem
+**/*.dump

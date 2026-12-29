@@ -22,7 +22,7 @@ The functional correctness test compares the behavior of the implementation to t
 brew install chruby
 brew install ruby-install
 brew install sqlite
-ruby-install 3.1.6
+ruby-install 3.4.13
 ```
 
 Add this to shell rc (e.g. .zshrc, .bashrc, etc):
@@ -41,7 +41,7 @@ cd into root dir of this repo.
 
 
 ```
-chruby 3.1.6
+chruby 3.4.13
 
 cd rails_api
 bundle config build.nio4r --with-cflags="-Wno-incompatible-pointer-types"
@@ -54,7 +54,7 @@ rails db:setup
 Start the web server:
 
 ```
-chruby 3.1.6
+chruby 3.4.13
 cd rails_api
 rails s
 ```
@@ -86,3 +86,16 @@ There are also some specific test cases that can be run with:
 ```
 ./testexamples
 ```
+
+
+## Straylight deployment
+
+Build the production image from the repository root. It includes the React build, Rails, and PostgreSQL 17.
+
+```sh
+podman build --platform linux/amd64 -t personal-finance:straylight .
+```
+
+The container requires a persistent mount at `/data`, owned by UID 1000. It initializes a new PostgreSQL cluster only when `/data/postgres` is absent. PostgreSQL listens on a local Unix socket. The Rails process uses the non-superuser `finance` role and listens on port 3000. Straylight supplies `APP_ORIGIN` and reads `SECRET_KEY_BASE` from Secrets Manager. Keep PostgreSQL on the same major version across routine image releases.
+
+The infrastructure is configured in the Straylight gateway stack. See its operations guide for volume retention, release promotion, and rollout verification.

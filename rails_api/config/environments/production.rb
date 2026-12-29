@@ -1,6 +1,12 @@
 require "active_support/core_ext/integer/time"
 
 Rails.application.configure do
+  origin = URI.parse(ENV.fetch("APP_ORIGIN"))
+  unless origin.is_a?(URI::HTTPS) && origin.host && origin.path.empty? &&
+         origin.userinfo.nil? && origin.query.nil? && origin.fragment.nil?
+    raise "APP_ORIGIN must be the public HTTPS origin with no path"
+  end
+  config.hosts << origin.host
   # Settings specified here will take precedence over those in config/application.rb.
 
   # Code is not reloaded between requests.

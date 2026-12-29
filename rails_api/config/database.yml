@@ -32,7 +32,7 @@ test:
 production:
   <<: *default
   adapter: postgresql
-  database: db/production
+  url: <%= ENV.fetch("DATABASE_URL").to_json if Rails.env.production? %>
 
 pg: &default
   adapter: postgresql
