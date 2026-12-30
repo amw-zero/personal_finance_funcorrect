@@ -10,6 +10,7 @@ Rails.application.routes.draw do
   if Rails.env.production?
     get '/up', to: ->(_env) { [200, { 'Content-Type' => 'text/plain' }, ['ok']] }
     root 'frontend#index'
+    get '/index', to: 'frontend#index', constraints: { format: 'html' }
     get '/scheduled-transactions', to: 'frontend#index'
   end
 end

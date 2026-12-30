@@ -28,7 +28,8 @@ RUN bundle install
 COPY rails_api/ ./
 COPY --from=frontend /build/build/ /app/public/
 COPY deploy/start-production /usr/local/bin/start-production
-RUN install -d -o finance -g finance /app/tmp /app/tmp/pids /app/log \
+RUN mv /app/public/index.html /app/frontend.html \
+    && install -d -o finance -g finance /app/tmp /app/tmp/pids /app/log \
     && usermod --home /app/tmp finance
 EXPOSE 3000
 ENTRYPOINT ["/usr/local/bin/start-production"]
